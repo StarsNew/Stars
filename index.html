@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Telegram Store — Mini App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        tg: {
+                            bg: '#0f161e',
+                            secondary: '#17212b',
+                            elevated: '#1e2c3a',
+                            border: 'rgba(255, 255, 255, 0.08)',
+                            blue: '#2481cc',
+                            cyan: '#38bdf8',
+                            purple: '#9d4edd',
+                            gold: '#f59e0b'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #090d12;
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Анимации */
+        .fade-in { animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .slide-up { animation: slideUp 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .pulse-glow {
+            animation: pulseGlow 3s ease-in-out infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 18px rgba(157, 78, 221, 0.35); }
+            50% { box-shadow: 0 0 30px rgba(56, 189, 248, 0.5); }
+        }
+        .float-slow {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+
+        /* Стекломорфизм и градиенты */
+        .glass {
+            background: rgba(23, 33, 43, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+        .glass-card {
+            background: rgba(23, 33, 43, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .premium-gradient {
+            background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #ec4899 100%);
+        }
+        .gold-gradient {
+            background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 55%, #ea580c 100%);
+        }
+        .nft-legendary {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(234, 88, 12, 0.12) 100%);
+            border-color: rgba(245, 158, 11, 0.4);
+        }
+        .nft-epic {
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.22) 0%, rgba(99, 102, 241, 0.12) 100%);
+            border-color: rgba(168, 85, 247, 0.4);
+        }
+        .nft-rare {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(36, 129, 204, 0.12) 100%);
+            border-color: rgba(56, 189, 248, 0.4);
+        }
+
+        .btn-press:active { transform: scale(0.96); }
+
+        /* Стилизация слайдера звёзд */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: #243447;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            border: 2px solid #0f161e;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.6);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="flex justify-center min-h-screen bg-[#090d12]">
+
+    <!-- Холст для праздничного конфетти -->
+    <canvas id="confetti-canvas" class="fixed inset-0 z-[100] pointer-events-none w-full h-full"></canvas>
+
+    <!-- Основной контейнер Mini App -->
+    <div id="app" class="w-full max-w-[440px] bg-tg-bg min-h-screen flex flex-col relative shadow-2xl border-x border-white/5 overflow-hidden">
+
+        <!-- ВЕРХНЯЯ ПАНЕЛЬ (HEADER) -->
+        <header class="sticky top-0 z-30 glass border-b border-tg-border px-4 py-3 flex items-center justify-between">
+            <button onclick="switchTab('profile')" class="flex items-center gap-3 text-left btn-press transition">
+                <div class="w-10 h-10 rounded-full premium-gradient p-[2px] shadow-md">
+                    <div class="w-full h-full rounded-full bg-tg-bg flex items-center justify-center text-lg font-bold">
+                        А
+                    </div>
+                </div>
+                <div>
+                    <div class="text-sm font-bold leading-tight flex items-center gap-1 text-white">
+                        <span>Алексей</span>
+                        <svg class="w-3.5 h-3.5 text-tg-cyan" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                        </svg>
+                    </div>
+                    <div class="text-[11px] text-slate-400 font-medium">@username</div>
+                </div>
+            </button>
+
+            <!-- Интерактивный баланс -->
+            <div class="flex items-center gap-2 bg-tg-elevated/90 border border-white/10 rounded-full pl-3 pr-1.5 py-1.5">
+                <div class="text-right">
+                    <div class="text-[9px] uppercase tracking-wider text-slate-400 leading-none">Баланс</div>
+                    <div class="text-xs font-extrabold text-emerald-400 leading-tight mt-0.5" id="header-balance">500 000 сум</div>
+                </div>
+                <button onclick="openTopUpModal()" class="w-7 h-7 rounded-full bg-tg-blue hover:bg-sky-500 text-white flex items-center justify-center text-base font-bold shadow btn-press transition" title="Пополнить баланс">
+                    +
+                </button>
+            </div>
+        </header>
+
+        <!-- ОСНОВНОЙ КОНТЕНТ -->
+        <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-28">
+
+            <!-- ================= ВКЛАДКА 1: TELEGRAM PREMIUM ================= -->
+            <section id="tab-premium" class="fade-in space-y-4">
+                <div class="text-center pt-1 pb-2">
+                    <div class="w-16 h-16 mx-auto mb-3 rounded-2xl premium-gradient flex items-center justify-center pulse-glow float-slow">
+                        <svg class="w-9 h-9 text-white" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                    </div>
+                    <h1 class="text-xl font-extrabold tracking-tight">Telegram Premium</h1>
+                    <p class="text-xs text-slate-400 mt-1">Активация на свой аккаунт или в подарок другу</p>
+                </div>
+
+                <!-- Получатель -->
+                <div class="glass-card rounded-2xl p-3">
+                    <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block mb-1.5">Получатель (@username)</label>
+                    <div class="flex items-center gap-2 bg-tg-bg/90 rounded-xl px-3 py-2.5 border border-white/10 focus-within:border-purple-400 transition">
+                        <span class="text-slate-400 font-semibold">@</span>
+                        <input type="text" id="premium-recipient" value="username" placeholder="username друга или свой" class="bg-transparent w-full text-sm font-medium focus:outline-none text-white">
+                    </div>
+                </div>
+
+                <!-- Карточки тарифов -->
+                <div class="space-y-3" id="premium-plans">
+                    <!-- 12 месяцев -->
+                    <div onclick="selectPremium(12, 390000)" id="plan-12" class="plan-card cursor-pointer relative rounded-2xl p-4 bg-tg-elevated/90 border-2 border-purple-500 transition btn-press">
+                        <span class="absolute -top-2.5 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-lg">Выгодно</span>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-5 h-5 rounded-full border-2 border-purple-400 flex items-center justify-center radio-dot">
+                                    <div class="w-2.5 h-2.5 rounded-full bg-purple-400"></div>
+                                </div>
+                                <div>
+                                    <div class="font-bold text-sm text-white">12 месяцев</div>
+                                    <div class="text-[11px] text-slate-400">32 500 сум / мес</div>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="font-extrabold text-sm text-white">390 000 сум</div>
+                                <div class="text-[10px] text-emerald-400 font-semibold">Экономия 40%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 6 месяцев -->
+                    <div onclick="selectPremium(6, 225000)" id="plan-6" class="plan-card cursor-pointer relative rounded-2xl p-4 bg-tg-secondary/80 border-2 border-white/10 hover:border-white/20 transition btn-press">
+                        <span class="absolute -top-2.5 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-gradient-to-r from-sky-400 to-blue-600 text-white shadow-lg">Хит</span>
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-5 h-5 rounded-full border-2 border-slate-500 flex items-center justify-center radio-dot">
+                                    <div class="w-2.5 h-2.5 rounded-full bg-purple-400 hidden"></div>
+                                </div>
+                                <div>
+                                    <div class="font-bold text-sm text-white">6 месяцев</div>
+                                    <div class="text-[11px] text-slate-400">37 500 сум / мес</div>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="font-extrabold text-sm text-white">225 000 сум</div>
+                                <div class="text-[10px] text-sky-400 font-semibold">Выгодно</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3 месяца -->
+                    <div onclick="selectPremium(3, 165000)" id="plan-3" class="plan-card cursor-pointer relative rounded-2xl p-4 bg-tg-secondary/80 border-2 border-white/10 hover:border-white/20 transition btn-press">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <div class="w-5 h-5 rounded-full border-2 border-slate-500 flex items-center justify-center radio-dot">
+                                    <div class="w-2.5 h-2.5 rounded-full bg-purple-400 hidden"></div>
+                                </div>
+                                <div>
+                                    <div class="font-bold text-sm text-white">3 месяца</div>
+                                    <div class="text-[11px] text-slate-400">55 000 сум / мес</div>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="font-extrabold text-sm text-white">165 000 сум</div>
+                                <div class="text-[10px] text-slate-400">Базовый</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Кнопка оформления -->
+                <button onclick="requestBuyPremium()" class="w-full py-3.5 rounded-2xl premium-gradient font-bold text-sm text-white shadow-lg shadow-purple-500/30 btn-press transition">
+                    Купить Premium за <span id="premium-btn-price">390 000</span> сум
+                </button>
+
+                <!-- Описание преимуществ -->
+                <div class="glass-card rounded-2xl p-4 space-y-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Преимущества Telegram Premium</h3>
+                    <div class="grid grid-cols-1 gap-2.5">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center text-base shrink-0">⚡</div>
+                            <div>
+                                <div class="text-xs font-bold text-white">Удвоенные лимиты</div>
+                                <div class="text-[11px] text-slate-400">До 1000 каналов, 20 папок, 10 закрепов и 4 аккаунта</div>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center text-base shrink-0">📁</div>
+                            <div>
+                                <div class="text-xs font-bold text-white">Файлы до 4 ГБ и макс. скорость</div>
+                                <div class="text-[11px] text-slate-400">Загрузка и скачивание без ограничений по скорости</div>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center text-base shrink-0">🎙</div>
+                            <div>
+                                <div class="text-xs font-bold text-white">Голос в текст</div>
+                                <div class="text-[11px] text-slate-400">Мгновенная расшифровка голосовых и видеосообщений</div>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-xl bg-pink-500/20 text-pink-300 flex items-center justify-center text-base shrink-0">🚫</div>
+                            <div>
+                                <div class="text-xs font-bold text-white">Никакой рекламы</div>
+                                <div class="text-[11px] text-slate-400">Отключение спонсируемых сообщений во всех каналах</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= ВКЛАДКА 2: ЗВЁЗДЫ (STARS) ================= -->
+            <section id="tab-stars" class="hidden fade-in space-y-4">
+                <div class="text-center pt-1 pb-2">
+                    <div class="w-16 h-16 mx-auto mb-3 rounded-2xl gold-gradient flex items-center justify-center shadow-lg shadow-amber-500/30 float-slow">
+                        <svg class="w-9 h-9 text-slate-950" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                        </svg>
+                    </div>
+                    <h1 class="text-xl font-extrabold tracking-tight">Telegram Stars</h1>
+                    <p class="text-xs text-amber-400 font-semibold mt-1">Курс: 100 ⭐ = 23 000 сум (230 сум / звезда)</p>
+                </div>
+
+                <!-- Получатель -->
+                <div class="glass-card rounded-2xl p-3">
+                    <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block mb-1.5">Получатель (@username)</label>
+                    <div class="flex items-center gap-2 bg-tg-bg/90 rounded-xl px-3 py-2.5 border border-white/10 focus-within:border-amber-400 transition">
+                        <span class="text-slate-400 font-semibold">@</span>
+                        <input type="text" id="stars-recipient" value="username" placeholder="username получателя" class="bg-transparent w-full text-sm font-medium focus:outline-none text-white">
+                    </div>
+                </div>
+
+                <!-- Готовые пакеты звёзд -->
+                <div class="grid grid-cols-2 gap-2.5" id="stars-grid"></div>
+
+                <!-- Слайдер и ручной ввод -->
+                <div class="glass-card rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-200">Своё количество звёзд</label>
+                        <span class="text-xs font-extrabold text-amber-400" id="custom-stars-price">23 000 сум</span>
+                    </div>
+                    <input type="range" id="stars-slider" min="50" max="5000" step="10" value="100" oninput="onStarsSlider(this.value)" class="w-full">
+                    <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-1.5 flex-1 bg-tg-bg/90 rounded-xl px-3 py-2 border border-white/10 focus-within:border-amber-400">
+                            <span class="text-sm">⭐</span>
+                            <input type="number" id="custom-stars-input" min="1" max="100000" value="100" oninput="onStarsInput(this.value)" class="bg-transparent w-full text-sm font-bold text-white focus:outline-none">
+                        </div>
+                        <span class="text-[11px] text-slate-400 whitespace-nowrap">× 230 сум</span>
+                    </div>
+                </div>
+
+                <button onclick="requestBuyStars()" class="w-full py-3.5 rounded-2xl gold-gradient font-extrabold text-sm text-slate-950 shadow-lg shadow-amber-500/25 btn-press transition">
+                    Купить <span id="stars-btn-count">100</span> ⭐ за <span id="stars-btn-price">23 000</span> сум
+                </button>
+            </section>
+
+            <!-- ================= ВКЛАДКА 3: ПОДАРКИ (GIFTS) ================= -->
+            <section id="tab-gifts" class="hidden fade-in space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-xl font-extrabold tracking-tight">Подарки Telegram</h1>
+                        <p class="text-xs text-slate-400">Отправьте подарок с личным сообщением</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-xl">🎁</div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5" id="gifts-grid"></div>
+            </section>
+
+            <!-- ================= ВКЛАДКА 4: NFT ================= -->
+            <section id="tab-nft" class="hidden fade-in space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-xl font-extrabold tracking-tight">NFT Подарки</h1>
+                        <p class="text-xs text-slate-400">Лимитированные коллекции на блокчейне TON</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-tg-blue/20 border border-tg-cyan/30 text-tg-cyan text-[10px] font-extrabold tracking-wider">TON</span>
+                </div>
+
+                <!-- Фильтр редкости -->
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="nft-filters">
+                    <button onclick="filterNFT('All', this)" class="nft-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-tg-blue text-white transition whitespace-nowrap">Все</button>
+                    <button onclick="filterNFT('Rare', this)" class="nft-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-tg-secondary border border-white/10 text-sky-400 transition whitespace-nowrap">Rare</button>
+                    <button onclick="filterNFT('Epic', this)" class="nft-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-tg-secondary border border-white/10 text-purple-400 transition whitespace-nowrap">Epic</button>
+                    <button onclick="filterNFT('Legendary', this)" class="nft-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-tg-secondary border border-white/10 text-amber-400 transition whitespace-nowrap">Legendary</button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3" id="nft-grid"></div>
+            </section>
+
+            <!-- ================= ВКЛАДКА 5: ПРОФИЛЬ / ЗАКАЗЫ ================= -->
+            <section id="tab-profile" class="hidden fade-in space-y-4">
+                <!-- Карточка баланса -->
+                <div class="glass-card rounded-3xl p-5 relative overflow-hidden">
+                    <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-tg-blue/20 blur-2xl pointer-events-none"></div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-12 h-12 rounded-full premium-gradient p-[2px]">
+                            <div class="w-full h-full rounded-full bg-tg-bg flex items-center justify-center text-xl font-bold">А</div>
+                        </div>
+                        <div>
+                            <div class="font-bold text-base text-white">Алексей</div>
+                            <div class="text-xs text-slate-400">@username</div>
+                        </div>
+                    </div>
+                    <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Текущий баланс</div>
+                    <div class="text-2xl font-extrabold text-emerald-400 mt-0.5" id="profile-balance">500 000 сум</div>
+                    <button onclick="openTopUpModal()" class="mt-4 w-full py-2.5 rounded-xl bg-tg-blue hover:bg-sky-500 text-white text-xs font-bold shadow btn-press transition">
+                        + Пополнить баланс
+                    </button>
+                </div>
+
+                <!-- Статистика -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="glass-card rounded-2xl p-3 text-center">
+                        <div class="text-[11px] text-slate-400">Всего заказов</div>
+                        <div class="text-lg font-extrabold text-white mt-0.5" id="stat-orders-count">0</div>
+                    </div>
+                    <div class="glass-card rounded-2xl p-3 text-center">
+                        <div class="text-[11px] text-slate-400">Потрачено</div>
+                        <div class="text-lg font-extrabold text-sky-400 mt-0.5" id="stat-total-spent">0 сум</div>
+                    </div>
+                </div>
+
+                <!-- История заказов -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-white">История покупок</h2>
+                        <button onclick="clearHistoryDemo()" class="text-[11px] text-slate-400 hover:text-rose-400 transition">Очистить</button>
+                    </div>
+                    <div id="orders-history-list" class="space-y-2.5">
+                        <div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-400">
+                            У вас пока нет совершённых покупок
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- НИЖНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ (TAB BAR) -->
+        <nav class="fixed bottom-0 w-full max-w-[440px] glass border-t border-tg-border px-1.5 py-2 flex items-center justify-around z-30">
+            <button onclick="switchTab('premium')" id="nav-premium" class="nav-btn flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl text-purple-400 transition">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                <span class="text-[10px] font-semibold">Premium</span>
+            </button>
+            <button onclick="switchTab('stars')" id="nav-stars" class="nav-btn flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+                <span class="text-[10px] font-semibold">Звёзды</span>
+            </button>
+            <button onclick="switchTab('gifts')" id="nav-gifts" class="nav-btn flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg>
+                <span class="text-[10px] font-semibold">Подарки</span>
+            </button>
+            <button onclick="switchTab('nft')" id="nav-nft" class="nav-btn flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <span class="text-[10px] font-semibold">NFT</span>
+            </button>
+            <button onclick="switchTab('profile')" id="nav-profile" class="nav-btn flex flex-col items-center gap-1 py-1 px-2.5 rounded-xl text-slate-400 hover:text-slate-200 transition relative">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                <span class="text-[10px] font-semibold">Профиль</span>
+                <span id="nav-orders-badge" class="hidden absolute top-0.5 right-1.5 w-4 h-4 rounded-full bg-tg-blue text-[9px] font-bold text-white flex items-center justify-center">0</span>
+            </button>
+        </nav>
+
+        <!-- МОДАЛЬНОЕ ОКНО: ПОДТВЕРЖДЕНИЕ ПОКУПКИ -->
+        <div id="checkout-modal" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm">
+            <div class="w-full max-w-[440px] bg-tg-secondary border-t border-white/10 rounded-t-3xl p-5 slide-up space-y-4">
+                <div class="w-10 h-1 bg-slate-600 rounded-full mx-auto"></div>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-white">Подтверждение покупки</h2>
+                    <button onclick="closeModal('checkout-modal')" class="w-8 h-8 rounded-full bg-tg-elevated text-slate-400 hover:text-white flex items-center justify-center">✕</button>
+                </div>
+
+                <!-- Детали заказа -->
+                <div class="bg-tg-bg/80 border border-white/10 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-slate-400">Товар</span>
+                        <span class="font-bold text-white text-right" id="co-item-name">—</span>
+                    </div>
+                    <div class="flex justify-between text-sm items-center">
+                        <span class="text-slate-400">Получатель</span>
+                        <div class="flex items-center gap-1 bg-tg-elevated px-2.5 py-1 rounded-lg border border-white/10">
+                            <span class="text-slate-400 text-xs">@</span>
+                            <input type="text" id="co-recipient-input" class="bg-transparent text-xs font-bold text-sky-400 w-28 focus:outline-none">
+                        </div>
+                    </div>
+                    <div id="co-message-wrap" class="hidden pt-1">
+                        <label class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold block mb-1">Сообщение к подарку</label>
+                        <input type="text" id="co-gift-message" placeholder="Например: С днём рождения! 🎉" class="w-full bg-tg-elevated border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-pink-400">
+                    </div>
+                    <div class="border-t border-white/10 pt-2.5 flex justify-between items-center">
+                        <span class="text-slate-300 font-medium text-sm">К списанию с баланса</span>
+                        <span class="text-lg font-extrabold text-emerald-400" id="co-price">0 сум</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between text-xs px-1">
+                    <span class="text-slate-400">Ваш баланс:</span>
+                    <span class="font-bold text-white" id="co-current-balance">500 000 сум</span>
+                </div>
+
+                <button onclick="confirmPurchase()" class="w-full py-3.5 rounded-2xl bg-tg-blue hover:bg-sky-500 font-bold text-sm text-white shadow-lg shadow-sky-500/25 btn-press transition">
+                    Подтвердить и оплатить
+                </button>
+            </div>
+        </div>
+
+        <!-- МОДАЛЬНОЕ ОКНО: ПОПОЛНЕНИЕ БАЛАНСА (ДЕМО) -->
+        <div id="topup-modal" class="hidden fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm">
+            <div class="w-full max-w-[440px] bg-tg-secondary border-t border-white/10 rounded-t-3xl p-5 slide-up space-y-4">
+                <div class="w-10 h-1 bg-slate-600 rounded-full mx-auto"></div>
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-white">Пополнение баланса</h2>
+                    <button onclick="closeModal('topup-modal')" class="w-8 h-8 rounded-full bg-tg-elevated text-slate-400 hover:text-white flex items-center justify-center">✕</button>
+                </div>
+                <p class="text-xs text-slate-400">Выберите сумму для быстрого демо-пополнения:</p>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="topUpBalance(100000)" class="py-3 rounded-xl bg-tg-elevated hover:bg-tg-blue/30 border border-white/10 font-bold text-sm text-white btn-press transition">+100 000 сум</button>
+                    <button onclick="topUpBalance(250000)" class="py-3 rounded-xl bg-tg-elevated hover:bg-tg-blue/30 border border-white/10 font-bold text-sm text-white btn-press transition">+250 000 сум</button>
+                    <button onclick="topUpBalance(500000)" class="py-3 rounded-xl bg-tg-elevated hover:bg-tg-blue/30 border border-white/10 font-bold text-sm text-white btn-press transition">+500 000 сум</button>
+                    <button onclick="topUpBalance(1000000)" class="py-3 rounded-xl bg-tg-elevated hover:bg-tg-blue/30 border border-white/10 font-bold text-sm text-emerald-400 btn-press transition">+1 000 000 сум</button>
+                </div>
+                <p class="text-[11px] text-slate-500 text-center">Click • Payme • Uzum • Uzcard / Humo</p>
+            </div>
+        </div>
+
+        <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
+        <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[90] w-[90%] max-w-[400px] px-4 py-3 rounded-2xl shadow-2xl font-bold text-xs flex items-center gap-2.5 transition-all">
+            <span id="toast-icon" class="text-base">✅</span>
+            <span id="toast-text">Готово!</span>
+        </div>
+
+    </div>
+
+    <script>
+        // Константы и ключи localStorage
+        const STAR_RATE = 230; // 100 звёзд = 23 000 сум
+        const STORAGE_BALANCE_KEY = 'tg_store_balance_v2';
+        const STORAGE_ORDERS_KEY = 'tg_store_orders_v2';
+
+        // Состояние приложения
+        const state = {
+            balance: parseInt(localStorage.getItem(STORAGE_BALANCE_KEY), 10) || 500000,
+            orders: JSON.parse(localStorage.getItem(STORAGE_ORDERS_KEY) || '[]'),
+            selectedPremium: { months: 12, price: 390000 },
+            selectedStars: { count: 100, price: 23000 },
+            pendingOrder: null
+        };
+
+        // Пакеты звёзд (строго по 230 сум/звезда)
+        const starPackages = [
+            { count: 50, price: 11500 },
+            { count: 100, price: 23000, hit: true },
+            { count: 250, price: 57500 },
+            { count: 500, price: 115000 },
+            { count: 1000, price: 230000 },
+            { count: 2500, price: 575000 }
+        ];
+
+        // Каталог подарков (по курсу 230 сум за 1 звезду)
+        const gifts = [
+            { id: 1, name: 'Роза', icon: '🌹', stars: 15 },
+            { id: 2, name: 'Сердце', icon: '❤️', stars: 15 },
+            { id: 3, name: 'Мишка', icon: '🧸', stars: 15 },
+            { id: 4, name: 'Торт', icon: '🎂', stars: 50 },
+            { id: 5, name: 'Букет', icon: '💐', stars: 50 },
+            { id: 6, name: 'Ракета', icon: '🚀', stars: 50 },
+            { id: 7, name: 'Кубок', icon: '🏆', stars: 100 },
+            { id: 8, name: 'Кольцо', icon: '💍', stars: 100 },
+            { id: 9, name: 'Алмаз', icon: '💎', stars: 100 }
+        ];
+
+        // Каталог NFT-подарков
+        const nfts = [
+            { id: 1, name: 'Plush Pepe', num: '#142', rarity: 'Legendary', icon: '🐸', price: 4500000, style: 'nft-legendary', badge: 'text-amber-300 bg-amber-500/20' },
+            { id: 2, name: "Durov's Cap", num: '#088', rarity: 'Legendary', icon: '🧢', price: 3800000, style: 'nft-legendary', badge: 'text-amber-300 bg-amber-500/20' },
+            { id: 3, name: 'Precious Peach', num: '#419', rarity: 'Epic', icon: '🍑', price: 1200000, style: 'nft-epic', badge: 'text-purple-300 bg-purple-500/20' },
+            { id: 4, name: 'Vintage Cigar', num: '#721', rarity: 'Epic', icon: '🚬', price: 950000, style: 'nft-epic', badge: 'text-purple-300 bg-purple-500/20' },
+            { id: 5, name: 'Astral Shard', num: '#1045', rarity: 'Rare', icon: '🔮', price: 420000, style: 'nft-rare', badge: 'text-sky-300 bg-sky-500/20' },
+            { id: 6, name: 'Spy Agaric', num: '#892', rarity: 'Rare', icon: '🍄', price: 350000, style: 'nft-rare', badge: 'text-sky-300 bg-sky-500/20' }
+        ];
+
+        // Форматирование чисел с пробелами
+        const fmt = (n) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+        // Сохранение в localStorage
+        function saveState() {
+            localStorage.setItem(STORAGE_BALANCE_KEY, state.balance.toString());
+            localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(state.orders));
+        }
+
+        // Обновление баланса везде
+        function updateBalanceUI() {
+            const text = `${fmt(state.balance)} сум`;
+            document.getElementById('header-balance').textContent = text;
+            document.getElementById('profile-balance').textContent = text;
+            document.getElementById('co-current-balance').textContent = text;
+        }
+
+        // Переключение вкладок
+        function switchTab(tab) {
+            ['premium', 'stars', 'gifts', 'nft', 'profile'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-${t}`);
+                btn.classList.remove('text-purple-400', 'text-amber-400', 'text-pink-400', 'text-sky-400', 'text-white');
+                btn.classList.add('text-slate-400');
+            });
+            document.getElementById(`tab-${tab}`).classList.remove('hidden');
+            const active = document.getElementById(`nav-${tab}`);
+            active.classList.remove('text-slate-400');
+            const colors = { premium: 'text-purple-400', stars: 'text-amber-400', gifts: 'text-pink-400', nft: 'text-sky-400', profile: 'text-white' };
+            active.classList.add(colors[tab]);
+            document.getElementById('main-content').scrollTop = 0;
+        }
+
+        // ================= PREMIUM =================
+        function selectPremium(months, price) {
+            state.selectedPremium = { months, price };
+            document.querySelectorAll('.plan-card').forEach(el => {
+                el.classList.remove('border-purple-500', 'bg-tg-elevated/90');
+                el.classList.add('border-white/10', 'bg-tg-secondary/80');
+                el.querySelector('.radio-dot').classList.remove('border-purple-400');
+                el.querySelector('.radio-dot').classList.add('border-slate-500');
+                el.querySelector('.radio-dot div').classList.add('hidden');
+            });
+            const card = document.getElementById(`plan-${months}`);
+            card.classList.add('border-purple-500', 'bg-tg-elevated/90');
+            card.classList.remove('border-white/10', 'bg-tg-secondary/80');
+            card.querySelector('.radio-dot').classList.add('border-purple-400');
+            card.querySelector('.radio-dot').classList.remove('border-slate-500');
+            card.querySelector('.radio-dot div').classList.remove('hidden');
+            document.getElementById('premium-btn-price').textContent = fmt(price);
+        }
+
+        function requestBuyPremium() {
+            const recipient = document.getElementById('premium-recipient').value.trim() || 'username';
+            openCheckout(`Telegram Premium (${state.selectedPremium.months} мес.)`, recipient, state.selectedPremium.price, false);
+        }
+
+        // ================= ЗВЁЗДЫ =================
+        function renderStars() {
+            const grid = document.getElementById('stars-grid');
+            grid.innerHTML = starPackages.map(pkg => {
+                const active = state.selectedStars.count === pkg.count;
+                return `
+                <div onclick="selectStarPackage(${pkg.count})" class="cursor-pointer rounded-2xl p-3 border-2 transition btn-press relative ${active ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-tg-secondary/80 hover:border-white/20'}">
+                    ${pkg.hit ? '<span class="absolute -top-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-400 text-slate-950">ХИТ</span>' : ''}
+                    <div class="flex items-center gap-1.5 font-extrabold text-base text-white">
+                        <span>⭐</span> ${fmt(pkg.count)}
+                    </div>
+                    <div class="text-xs text-slate-300 font-semibold mt-0.5">${fmt(pkg.price)} сум</div>
+                </div>`;
+            }).join('');
+        }
+
+        function selectStarPackage(count) {
+            const price = count * STAR_RATE;
+            state.selectedStars = { count, price };
+            document.getElementById('stars-slider').value = Math.min(count, 5000);
+            document.getElementById('custom-stars-input').value = count;
+            document.getElementById('custom-stars-price').textContent = `${fmt(price)} сум`;
+            document.getElementById('stars-btn-count').textContent = fmt(count);
+            document.getElementById('stars-btn-price').textContent = fmt(price);
+            renderStars();
+        }
+
+        function onStarsSlider(val) {
+            const count = parseInt(val, 10) || 50;
+            const price = count * STAR_RATE;
+            state.selectedStars = { count, price };
+            document.getElementById('custom-stars-input').value = count;
+            document.getElementById('custom-stars-price').textContent = `${fmt(price)} сум`;
+            document.getElementById('stars-btn-count').textContent = fmt(count);
+            document.getElementById('stars-btn-price').textContent = fmt(price);
+            renderStars();
+        }
+
+        function onStarsInput(val) {
+            const count = Math.max(1, parseInt(val, 10) || 0);
+            const price = count * STAR_RATE;
+            state.selectedStars = { count, price };
+            document.getElementById('stars-slider').value = Math.min(Math.max(count, 50), 5000);
+            document.getElementById('custom-stars-price').textContent = `${fmt(price)} сум`;
+            document.getElementById('stars-btn-count').textContent = fmt(count);
+            document.getElementById('stars-btn-price').textContent = fmt(price);
+            renderStars();
+        }
+
+        function requestBuyStars() {
+            if (state.selectedStars.count < 1) {
+                showToast('Введите корректное количество звёзд', true);
+                return;
+            }
+            const recipient = document.getElementById('stars-recipient').value.trim() || 'username';
+            openCheckout(`${fmt(state.selectedStars.count)} Telegram Stars`, recipient, state.selectedStars.price, false);
+        }
+
+        // ================= ПОДАРКИ =================
+        function renderGifts() {
+            document.getElementById('gifts-grid').innerHTML = gifts.map(g => {
+                const priceUZS = g.stars * STAR_RATE;
+                return `
+                <div class="glass-card rounded-2xl p-2.5 flex flex-col items-center text-center justify-between gap-2">
+                    <div class="text-4xl pt-1.5 float-slow">${g.icon}</div>
+                    <div>
+                        <div class="text-xs font-bold text-white">${g.name}</div>
+                        <div class="text-[10px] text-amber-400 font-bold mt-0.5">⭐ ${g.stars}</div>
+                        <div class="text-[9px] text-slate-400">${fmt(priceUZS)} сум</div>
+                    </div>
+                    <button onclick="openCheckout('Подарок: ${g.icon} ${g.name}', 'username', ${priceUZS}, true)" class="w-full py-1.5 rounded-xl bg-tg-elevated hover:bg-pink-500 text-[11px] font-bold text-white transition btn-press">
+                        Подарить
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        // ================= NFT =================
+        function renderNFTs(filter = 'All') {
+            const list = filter === 'All' ? nfts : nfts.filter(n => n.rarity === filter);
+            document.getElementById('nft-grid').innerHTML = list.map(n => `
+                <div class="rounded-2xl p-3 border ${n.style} flex flex-col justify-between gap-2 relative overflow-hidden">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase ${n.badge}">${n.rarity}</span>
+                        <span class="text-[10px] font-bold text-slate-300">${n.num}</span>
+                    </div>
+                    <div class="text-5xl text-center py-2">${n.icon}</div>
+                    <div>
+                        <div class="text-xs font-extrabold text-white">${n.name}</div>
+                        <div class="text-xs font-extrabold text-emerald-400 mt-1">${fmt(n.price)} сум</div>
+                    </div>
+                    <button onclick="openCheckout('NFT: ${n.icon} ${n.name} ${n.num}', 'username', ${n.price}, false)" class="w-full py-2 rounded-xl bg-white/10 hover:bg-tg-blue text-xs font-bold text-white border border-white/10 transition btn-press">
+                        Купить NFT
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function filterNFT(rarity, btnEl) {
+            document.querySelectorAll('.nft-filter-btn').forEach(btn => {
+                btn.classList.remove('bg-tg-blue', 'text-white');
+                btn.classList.add('bg-tg-secondary', 'border', 'border-white/10');
+            });
+            btnEl.classList.add('bg-tg-blue', 'text-white');
+            btnEl.classList.remove('bg-tg-secondary', 'border', 'border-white/10');
+            renderNFTs(rarity);
+        }
+
+        // ================= МОДАЛЬНЫЕ ОКНА И ПОКУПКА =================
+        function openCheckout(itemName, recipient, price, isGift) {
+            state.pendingOrder = { itemName, price, isGift };
+            document.getElementById('co-item-name').textContent = itemName;
+            document.getElementById('co-recipient-input').value = recipient.replace('@', '');
+            document.getElementById('co-price').textContent = `${fmt(price)} сум`;
+            document.getElementById('co-current-balance').textContent = `${fmt(state.balance)} сум`;
+            document.getElementById('co-message-wrap').classList.toggle('hidden', !isGift);
+            document.getElementById('co-gift-message').value = '';
+            document.getElementById('checkout-modal').classList.remove('hidden');
+        }
+
+        function confirmPurchase() {
+            const order = state.pendingOrder;
+            if (!order) return;
+
+            if (state.balance < order.price) {
+                showToast('Недостаточно средств на балансе! Пополните счёт.', true);
+                return;
+            }
+
+            const recipientClean = document.getElementById('co-recipient-input').value.trim().replace('@', '') || 'username';
+            const message = order.isGift ? document.getElementById('co-gift-message').value.trim() : '';
+
+            state.balance -= order.price;
+            state.orders.unshift({
+                id: Date.now(),
+                itemName: order.itemName,
+                recipient: '@' + recipientClean,
+                message,
+                price: order.price,
+                date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+                status: 'Выполнено'
+            });
+
+            saveState();
+            updateBalanceUI();
+            renderOrders();
+            closeModal('checkout-modal');
+            launchConfetti();
+            showToast(`Успешно! «${order.itemName}» отправлен @${recipientClean}`);
+        }
+
+        function openTopUpModal() {
+            document.getElementById('topup-modal').classList.remove('hidden');
+        }
+
+        function topUpBalance(amount) {
+            state.balance += amount;
+            saveState();
+            updateBalanceUI();
+            closeModal('topup-modal');
+            showToast(`Баланс пополнен на +${fmt(amount)} сум`);
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // ================= ПРОФИЛЬ И ИСТОРИЯ =================
+        function renderOrders() {
+            const count = state.orders.length;
+            const totalSpent = state.orders.reduce((sum, o) => sum + o.price, 0);
+
+            document.getElementById('stat-orders-count').textContent = count;
+            document.getElementById('stat-total-spent').textContent = `${fmt(totalSpent)} сум`;
+
+            const badge = document.getElementById('nav-orders-badge');
+            badge.textContent = count;
+            badge.classList.toggle('hidden', count === 0);
+
+            const container = document.getElementById('orders-history-list');
+            if (count === 0) {
+                container.innerHTML = `<div class="glass-card rounded-2xl p-6 text-center text-xs text-slate-400">У вас пока нет совершённых покупок</div>`;
+                return;
+            }
+
+            container.innerHTML = state.orders.map(o => `
+                <div class="glass-card rounded-2xl p-3.5 space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="text-xs font-bold text-white">${o.itemName}</div>
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[9px] font-bold shrink-0">${o.status}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Получатель: <b class="text-sky-400">${o.recipient}</b></span>
+                        <span class="font-extrabold text-white">${fmt(o.price)} сум</span>
+                    </div>
+                    ${o.message ? `<div class="text-[11px] text-pink-300 bg-pink-500/10 rounded-lg px-2 py-1 italic">«${o.message}»</div>` : ''}
+                    <div class="text-[10px] text-slate-500">${o.date}</div>
+                </div>
+            `).join('');
+        }
+
+        function clearHistoryDemo() {
+            state.orders = [];
+            saveState();
+            renderOrders();
+            showToast('История заказов очищена');
+        }
+
+        // ================= TOAST УВЕДОМЛЕНИЯ =================
+        let toastTimer = null;
+        function showToast(text, isError = false) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-icon').textContent = isError ? '⚠️' : '✅';
+            document.getElementById('toast-text').textContent = text;
+            toast.className = `fixed top-16 left-1/2 -translate-x-1/2 z-[90] w-[90%] max-w-[400px] px-4 py-3 rounded-2xl shadow-2xl font-bold text-xs flex items-center gap-2.5 transition-all ${
+                isError ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-slate-950'
+            }`;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        // ================= ЭФФЕКТ КОНФЕТТИ =================
+        function launchConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#38bdf8', '#9d4edd', '#f59e0b', '#ec4899', '#10b981', '#ffffff'];
+            const pieces = Array.from({ length: 90 }, () => ({
+                x: canvas.width / 2 + (Math.random() - 0.5) * 160,
+                y: canvas.height * 0.45,
+                w: Math.random() * 8 + 4,
+                h: Math.random() * 6 + 3,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 14,
+                vy: Math.random() * -14 - 4,
+                gravity: 0.45,
+                rot: Math.random() * 360,
+                vrot: (Math.random() - 0.5) * 12,
+                alpha: 1
+            }));
+
+            let frame = 0;
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += p.gravity;
+                    p.rot += p.vrot;
+                    p.alpha = Math.max(0, 1 - frame / 95);
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rot * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                frame++;
+                if (frame < 95) {
+                    requestAnimationFrame(animate);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+            animate();
+        }
+
+        // Инициализация приложения
+        updateBalanceUI();
+        renderStars();
+        renderGifts();
+        renderNFTs();
+        renderOrders();
+    </script>
+</body>
+</html>
